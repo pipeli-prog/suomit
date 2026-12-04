@@ -1,5 +1,5 @@
 // SuomiT service worker: offline-first app shell. Bump VERSION on every release.
-const VERSION = 'suomit-v19';
+const VERSION = 'suomit-v20';
 importScripts('js/clipdb.js'); // self.clipDB: voice clips in IndexedDB
 // Speech clips (audio/<xx>/<hash>.mp3) are immutable (content-addressed). They are kept in IndexedDB (js/clipdb.js),
 // filled as clips are played, never precached. (Older versions kept them in the Cache API cache 'suomit-audio',
@@ -77,7 +77,7 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/icon-180.png',
   'icons/favicon-32.png',
-  'icons/maskable-512.png'];
+  'icons/maskable-512.png', 'fonts/bungee.woff2'];
 // cache: 'reload' so a new version never precaches a stale copy from the browser's HTTP cache
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

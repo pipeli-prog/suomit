@@ -37,6 +37,7 @@ try { var sv = JSON.parse(localStorage.getItem('suomit.v1') || 'null'), lg = sv 
     var k = document.createElement('link'); k.rel = 'modulepreload'; k.href = 'i18n/' + lg + '/' + f + '.js'; document.head.appendChild(k); });
 } catch (e) { }
 </script>
+<link rel="preload" href="fonts/bungee.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/shop.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/practice.css" media="print" onload="this.media='all'">

@@ -43,9 +43,16 @@ export const THEMES = {
   suomi: { name: 'Suomi', en: 'Blue and white', price: 300, bg: '#f5f8fc', bg2: '#e6edf7', card: '#ffffff', ink: '#0d1f3c', mute: '#56688a', acc: '#003580', acc2: '#2f80ed', light: true },
   pulla: { name: 'Pulla', en: 'Cardamom bun', price: 220, bg: '#fff7ec', bg2: '#f9e7cf', card: '#fffdf9', ink: '#3a2614', mute: '#86694c', acc: '#a85d22', acc2: '#5a8a3a', light: true },
 };
+/** White on a mid or dark accent (as the app always had), near-black once the accent is light (relative luminance). */
+export function inkOn(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  return L > 0.4 ? '#16171c' : '#ffffff';
+}
 export function applyTheme(id = store.state().profile.theme) {
   const t = THEMES[id] || THEMES.talviyo, r = document.documentElement.style;
   for (const [k, v] of Object.entries({ bg: t.bg, bg2: t.bg2, card: t.card, ink: t.ink, mute: t.mute, acc: t.acc, acc2: t.acc2 })) r.setProperty('--' + k, v);
+  r.setProperty('--accInk', inkOn(t.acc)); // words on the accent: white, or near-black on a light accent (Sisu's white, gold, mint)
   document.documentElement.dataset.light = t.light ? '1' : '';
   document.documentElement.dataset.aurora = t.aurora ? '1' : '';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.bg);
