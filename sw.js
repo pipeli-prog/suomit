@@ -1,5 +1,5 @@
 // SuomiT service worker: offline-first app shell. Bump VERSION on every release.
-const VERSION = 'suomit-v18';
+const VERSION = 'suomit-v19';
 importScripts('js/clipdb.js'); // self.clipDB: voice clips in IndexedDB
 // Speech clips (audio/<xx>/<hash>.mp3) are immutable (content-addressed). They are kept in IndexedDB (js/clipdb.js),
 // filled as clips are played, never precached. (Older versions kept them in the Cache API cache 'suomit-audio',
@@ -76,14 +76,23 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-180.png',
-  'icons/favicon-32.png'];
+  'icons/favicon-32.png',
+  'icons/maskable-512.png'];
 // cache: 'reload' so a new version never precaches a stale copy from the browser's HTTP cache
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
-  // Everything except this version goes, including the old voice-clip cache: thousands of entries in Cache Storage
-  // made Safari take seconds before it could open the app (clips now live in IndexedDB and come back as they play,
-  // or all at once with Settings → Offline).
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  // Every older SuomiT cache goes, including the old voice-clip cache: thousands of entries in Cache Storage made
+  // Safari take seconds before it could open the app (clips now live in IndexedDB and come back as they play, or all
+  // at once with Settings → Offline). Only 'suomit-' caches: other apps on the same github.io origin keep theirs.
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('suomit-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// "Download everything" (js/offline.js) asks for the app files again, in case the browser dropped this cache.
+self.addEventListener('message', e => {
+  // only what is missing, and fresh from the server (never an older or newer release from the HTTP cache)
+  if (e.data === 'precache') e.waitUntil(caches.open(VERSION).then(c => c.keys().then(ks => {
+    const have = new Set(ks.map(r => new URL(r.url).pathname));
+    return c.addAll(SHELL.filter(u => !have.has(new URL(u, location).pathname)).map(u => new Request(u, { cache: 'reload' })));
+  })).catch(() => { }));
 });
 function ranged(req, res) {
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') || '');
@@ -95,10 +104,12 @@ function ranged(req, res) {
       'Content-Type': 'audio/mpeg', 'Content-Length': String(end - start + 1), 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes' } });
   });
 }
-// Our own files: cache first (see below). Fonts: cache-first.
+// Our own files: cache first (see below).
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
+  // the bulk download (js/offline.js) goes straight to the network: the page stores those clips itself, all at once
+  if (u.origin === location.origin && u.searchParams.has('dl')) return;
   if (u.origin === location.origin && /\/audio\/[0-9a-f]{2}\/[0-9a-f]{12}\.mp3$/.test(u.pathname)) {
     // Stored clip first (IndexedDB), else the network, which is then kept.
     // Always the whole clip (status 200); Safari's Range requests get a 206 cut from it.
@@ -116,7 +127,5 @@ self.addEventListener('fetch', e => {
       if (r.ok && r.type === 'basic') c.put(e.request, r.clone());
       return r;
     }).catch(() => e.request.mode === 'navigate' ? c.match('index.html') : Response.error()))));
-  } else if (/fonts\.(googleapis|gstatic)\.com/.test(u.host)) {
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(VERSION).then(x => x.put(e.request, c)); return res; })));
   }
 });

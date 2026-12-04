@@ -605,7 +605,10 @@ section('dictionary');
   const tap = (s, where) => { if (!s) return; for (const m of L.fw(String(s)).matchAll(/<span class="fw">([^<]+)<\/span>/g)) { const k = m[1].replace(/&#39;/g, "'"); if (!seen.has(k)) seen.set(k, where); } };
   const spans = (html, where) => { for (const m of String(html || '').matchAll(/<span class="fw">([^<]+)<\/span>/g)) if (!seen.has(m[1])) seen.set(m[1], where); };
   for (const w of VOCAB) tap(w.fi, 'vocab ' + w.fi);
-  for (const r of READINGS) { r.s.forEach(([fi]) => tap(fi, 'reading ' + r.id)); r.q.forEach(q => tap(q.q, 'reading ' + r.id)); }
+  for (const r of READINGS) { r.s.forEach(([fi]) => tap(fi, 'reading ' + r.id)); r.q.forEach(q => { tap(q.q, 'reading ' + r.id); }); }
+  for (const l of LESSONS) tap(l.fi, 'lesson subtitle ' + l.id);
+  // (answer options only make the words the dictionary knows tappable: fw(…, { known: true }),
+  // so wrong spellings like "kalaat" stay plain)
   for (const tw of TWISTERS) tap(tw.fi, 'twister');
   for (const [lid, sets] of Object.entries(PRACTICE)) for (const st of sets) {
     const w = `practice ${lid} ${st.title}`;
@@ -618,11 +621,18 @@ section('dictionary');
     for (const [fi] of st.text || []) tap(fi, w);
     for (const q of st.q || []) tap(q.q, w);
   }
+  // practice questions as the app builds them: the prompt and the whole Finnish answer in the feedback
+  const Pq = await import('../js/practice.js'), Sq = await import('../js/session.js');
+  for (const [lid, sets] of Object.entries(PRACTICE)) for (const st of sets) for (const q of Pq.setQuestions(st)) {
+    spans(q.prompt, `practice ${lid} ${st.title} (prompt)`);
+    const fa = Sq.fullAnswer(q, Array.isArray(q.answer) ? q.answer[0] : q.answer); tap(fa.fi, `practice ${lid} ${st.title} (feedback)`);
+  }
   for (const sk of Object.keys(E.SKILL_NAMES_EN)) for (let i = 0; i < 400; i++) {
     const q = E.SKILLS[sk](); spans(q.prompt, 'skill ' + sk); spans(q.explain, 'skill ' + sk); tap(q.full, 'skill ' + sk + ' full');
   }
   const unknown = [...seen].filter(([k]) => !L.lookup(k)).map(([k, w]) => `${k} (${w})`);
-  eq(unknown.slice(0, 15), [], `dictionary: every tappable Finnish word is found (${seen.size} words)`);
+  if (process.env.DUMP_UNKNOWN) (await import('node:fs')).writeFileSync(process.env.DUMP_UNKNOWN, JSON.stringify(unknown, null, 1));
+  eq(unknown.slice(0, 15), [], `dictionary: every tappable Finnish word is found (${seen.size} words, ${unknown.length} missing)`);
   // lesson text: real words (not endings/fragments) are found too
   for (const l of LESSONS) for (const c of l.learn || []) for (const m of c.body.replace(/\*\*(.+?)\*\*/g, '$1').matchAll(/\*([^*\n]+)\*/g))
     for (const w of m[1].match(F.WORD_RE) || []) if (w.length >= 5 && !/[A-Z]{2}/.test(w) && !['vowel', 'vowels'].includes(w)) ok(!!L.lookup(w), `dictionary: lesson ${l.id} word "${w}"`);
@@ -680,6 +690,23 @@ section('say it in Finnish');
   }
   const h = b.find(s => /^Huomenna menen kauppaan/.test(s.fi) || /^Menen kauppaan huomenna/.test(s.fi));
   if (h) ok(SN.variants(h).includes('Huomenna menen kauppaan') && SN.variants(h).includes('Menen kauppaan huomenna'), 'sentences: a time word may move');
+}
+
+// ======================================================================= offline: the service worker saves every app file
+section('offline shell');
+{
+  const fs = await import('node:fs'), url = await import('node:url');
+  const dir = url.fileURLToPath(root), sw = fs.readFileSync(dir + 'sw.js', 'utf8');
+  const SHELL = new Set(JSON.parse(sw.match(/const SHELL = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"')));
+  const walk = d => fs.readdirSync(dir + d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name.startsWith('_') ? [] : walk(d + '/' + e.name)) : [d + '/' + e.name]);
+  const need = [...walk('js'), ...walk('data'), ...walk('i18n'), ...walk('css'), ...walk('icons')].filter(f => /\.(js|css|png|svg)$/.test(f) && f !== 'icons/maskable.svg');
+  for (const f of need) ok(SHELL.has(f), `offline: ${f} is in the service worker's SHELL (sw.js)`);
+  for (const f of SHELL) ok(f === './' || fs.existsSync(dir + f), `offline: SHELL entry ${f} exists`);
+  // index.html preloads the language pack's files: that list must be exactly the pack's files
+  const html = fs.readFileSync(dir + 'index.html', 'utf8'), pre = JSON.parse(html.match(/\[('index'[^\]]*)\]/)[1].replace(/'/g, '"').replace(/^/, '[').replace(/$/, ']')).sort();
+  for (const l of ['nl', 'es']) { const files = fs.readdirSync(dir + 'i18n/' + l).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort(); ok(JSON.stringify(files) === JSON.stringify(pre), `offline: index.html preloads every ${l} pack file (${files} vs ${pre})`); }
+  const man = JSON.parse(fs.readFileSync(dir + 'manifest.webmanifest', 'utf8'));
+  for (const i of man.icons) ok(SHELL.has(i.src), `offline: manifest icon ${i.src} is in SHELL`);
 }
 
 // ======================================================================= report

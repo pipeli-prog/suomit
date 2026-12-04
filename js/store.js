@@ -98,7 +98,11 @@ export function replace(next) { S = hydrate(next); save(); }
 export function resetAll() { S = fresh(); save(); }
 
 // ------------------------------------------------------------ day log
-export function dayRec(k = today()) { return (S.days[k] ||= { xp: 0, coins: 0, ans: 0, ok: 0, new: 0, rev: 0, listen: 0, best: 0, q: {}, qc: {} }); }
+export function dayRec(k = today()) {
+  const d = (S.days[k] ||= { xp: 0, coins: 0, ans: 0, ok: 0, new: 0, rev: 0, listen: 0, best: 0, q: {}, qc: {} });
+  d.q ||= {}; d.qc ||= {}; // a day merged in from an older save may lack these
+  return d;
+}
 export const COIN_XP = 2.5;
 /** XP as shown to people (amounts can be quarters internally). */
 export const fmtXp = n => Math.round(n || 0);

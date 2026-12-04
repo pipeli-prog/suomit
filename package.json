@@ -1,0 +1,10 @@
+{
+  "name": "suomit",
+  "private": true,
+  "description": "SuomiT, a Finnish trainer PWA. No build step and no dependencies.",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tools/test.mjs"
+  }
+}

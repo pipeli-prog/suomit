@@ -60,7 +60,7 @@ export function renderStory(el, id) {
     <article class="card text">${r.s.map(([fi, en], i) => `<p class="sent" data-i="${i}"><span class="fi">${fw(fi)}</span> <button class="s-say" data-i="${i}" aria-label="${t('Listen')}">${icon('speaker')}</button><span class="tr" hidden>${esc(tx(en))}</span></p>`).join('')}</article>
     <h3 class="sec">Kysymykset · ${t('Questions')}</h3>
     <div class="qs">${r.q.map((q, k) => `<div class="card rq" data-k="${k}"><b class="fi">${fw(q.q)}</b><div class="muted small">${esc(tx(q.en))}</div>
-      <div class="choices col no-tap">${q.o.map((o, j) => `<button class="choice" data-j="${j}">${fw(fiLike(o) ? o : t(o))}</button>`).join('')}</div></div>`).join('')}</div>
+      <div class="choices col no-tap">${q.o.map((o, j) => `<button class="choice" data-j="${j}">${fw(fiLike(o) ? o : t(o), { known: true })}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="row-btns"><button class="btn big-btn wide" id="done" disabled>${t('Answer all questions')}</button></div>`;
   let playing = false;
   const sents = [...el.querySelectorAll('.sent')];

@@ -2,6 +2,7 @@
   "name": "SuomiT · Finnish trainer",
   "short_name": "SuomiT",
   "description": "Learn Finnish like a game: spaced repetition, grammar drills, streaks and rewards.",
+  "id": "./",
   "start_url": "./#/home",
   "scope": "./",
   "display": "standalone",

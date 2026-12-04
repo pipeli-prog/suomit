@@ -191,6 +191,8 @@ const SFX = {
 };
 export function sfx(name) {
   if (!state().profile.sound) return;
+  // no tap yet: an AudioContext could not play anyway, and creating one then costs up to ~170 ms at start-up
+  if (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try { wake(); if (ctx.state === 'running' || ctx.state === 'suspended') SFX[name]?.(); } catch (e) { }
 }
 

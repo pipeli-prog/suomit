@@ -61,7 +61,7 @@ export function runSession(opts) {
   root.hidden = false; document.body.classList.add('in-session');
   root.innerHTML = `
     <div class="s-top">
-      <button class="s-x" aria-label="${t('Quit')}">✕</button>
+      <button class="s-x" aria-label="${t('Quit')}">${icon('x')}</button>
       <div class="s-bar"><div class="s-fill"></div></div>
       ${opts.seconds ? `<div class="s-timer">${icon('clock')} <b>${timeLeft}</b></div>` : ''}
       <div class="s-combo" title="${t('Combo')}"><span>${icon('flame')}</span><b>0</b></div>
@@ -239,7 +239,7 @@ export function runSession(opts) {
         <div class="fb-h">${good ? '✓ ' + pickP(PRAISE) : '✗ Oikea vastaus:'}</div>
         ${!good && ansShown && (!full || !norm(full).includes(norm(ansShown))) && norm(tr) !== norm(ansShown) ? `<div class="fb-a">${fwIf(ansShown)}</div>` : ''}
         ${full ? `<div class="fb-a fi">${hl(fw(full), norm(full) === norm(ansShown) ? '' : ansShown)}</div>` : ''}
-        ${tr ? `<div class="fb-tr">${esc(tr)}</div>` : ''}
+        ${tr && norm(tr) !== norm(full) ? `<div class="fb-tr">${esc(tr)}</div>` : ''}
         ${q.reveal ? `<div class="muted small">${fwIf(q.reveal)}</div>` : ''}
         ${note}${q.explain && (!good || res.grade !== 'exact') ? `<div class="explain">${q.explain}</div>` : ''}
       </div>
@@ -292,7 +292,7 @@ export function runSession(opts) {
     opts.onFinish?.(result);
     const chest = total ? G.maybeChest(xpBefore) : 0;
     G.claimQuests(); G.checkAchievements({ session: true });
-    if (quit && total < 3) return close();
+    if (quit && total < 3) { close(); if (chest) G.chestModal(chest, store.streak()); return; } // goal reached with the last answer: still say so
     showEnd(result, chest);
   }
   function showEnd(r, chest) {
@@ -313,11 +313,17 @@ export function runSession(opts) {
       ${opts.endExtra?.(r) || ''}
       <div class="end-btns"><button class="btn ghost again">↻ ${t('Again')}</button><button class="btn go">${t('Continue')}</button></div>
     </div>`;
-    root.querySelector('.go').onclick = close;
-    root.querySelector('.again').onclick = () => { close(); opts.again?.(); };
+    root.querySelector('.go').onclick = () => close();
+    root.querySelector('.again').onclick = () => { close(true); opts.again?.(); };
     wireChest(root);
-    if (chest) setTimeout(() => G.chestModal(chest, store.streak()), 2600);
+    // the "goal reached" chest opens over the end screen; leaving before that shows it on the screen you go back to,
+    // never over a new session
+    if (chest) { goalChest = chest; chestT = setTimeout(() => { chestT = 0; G.chestModal(chest, store.streak()); }, 2600); }
   }
-  function close() { root.hidden = true; root.innerHTML = ''; document.body.classList.remove('in-session'); opts.onClose?.(); }
+  let chestT = 0, goalChest = 0;
+  function close(again) {
+    root.hidden = true; root.innerHTML = ''; document.body.classList.remove('in-session'); opts.onClose?.();
+    if (chestT) { clearTimeout(chestT); chestT = 0; if (!again) G.chestModal(goalChest, store.streak()); }
+  }
   next();
 }

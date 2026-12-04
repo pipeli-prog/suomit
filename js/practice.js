@@ -45,7 +45,8 @@ export function setQuestions(set) {
       });
     }
     case 'mc': return it.map(q => {
-      const ans = t(q.o[q.a]), fiQ = isFinnish(q.q), fiA = isFinnish(ans);
+      // is the answer Finnish? Asked of the source text: a translated answer ("palabra en -e (vene)") is not Finnish
+      const ans = t(q.o[q.a]), fiQ = isFinnish(q.q), fiA = isFinnish(q.o[q.a]);
       // the whole Finnish of the item: a gap filled in; a Finnish question with its Finnish answer ("Mitä kuuluu?
       // Hyvää, kiitos."); else the Finnish side. Drill-like prompts (minä + ottaa, silta → si__alla) give the answer.
       const drill = /[+→…]|_{2}/.test(q.q) && !/_{3,}/.test(q.q);
@@ -109,7 +110,7 @@ export function renderSet(el, lesson, idx) {
     <div class="row-btns"><button class="btn sm" id="play">${icon('play')} ${t('Read aloud')}</button><button class="btn sm ghost" id="tr">${t('Show translation')}</button></div>
     <article class="card text">${set.text.map(([fi, en], i) => `<p class="sent" data-i="${i}"><span class="fi">${fw(fi)}</span> <button class="s-say" data-i="${i}" aria-label="${t('Listen')}">${icon('speaker')}</button><span class="tr" hidden>${esc(tx(en))}</span></p>`).join('')}</article>
     ${set.q?.length ? `<h3 class="sec">Kysymykset · ${t('Questions')}</h3><div class="qs">${set.q.map((q, k) => `<div class="card rq" data-k="${k}"><b class="fi">${fw(q.q)}</b><div class="muted small">${esc(tx(q.en) || '')}</div>
-      <div class="choices col no-tap">${q.o.map((o, j) => `<button class="choice" data-j="${j}">${fw(fiLike(o) ? o : t(o))}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
+      <div class="choices col no-tap">${q.o.map((o, j) => `<button class="choice" data-j="${j}">${fw(fiLike(o) ? o : t(o), { known: true })}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
     <div class="row-btns"><button class="btn big-btn wide" id="done">${set.q?.length ? t('Answer the questions') : t('Done reading')}</button></div>`;
   let playing = false;
   const sents = [...el.querySelectorAll('.sent')];
