@@ -699,7 +699,7 @@ section('offline shell');
   const dir = url.fileURLToPath(root), sw = fs.readFileSync(dir + 'sw.js', 'utf8');
   const SHELL = new Set(JSON.parse(sw.match(/const SHELL = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"')));
   const walk = d => fs.readdirSync(dir + d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name.startsWith('_') ? [] : walk(d + '/' + e.name)) : [d + '/' + e.name]);
-  const need = [...walk('js'), ...walk('data'), ...walk('i18n'), ...walk('css'), ...walk('icons')].filter(f => /\.(js|css|png|svg)$/.test(f) && f !== 'icons/maskable.svg');
+  const need = [...walk('js'), ...walk('data'), ...walk('i18n'), ...walk('css'), ...walk('icons'), ...walk('fonts')].filter(f => /\.(js|css|png|svg|woff2)$/.test(f) && f !== 'icons/maskable.svg');
   for (const f of need) ok(SHELL.has(f), `offline: ${f} is in the service worker's SHELL (sw.js)`);
   for (const f of SHELL) ok(f === './' || fs.existsSync(dir + f), `offline: SHELL entry ${f} exists`);
   // index.html preloads the language pack's files: that list must be exactly the pack's files

@@ -51,7 +51,7 @@ function route(keepScroll) {
       fn(main, ...m.slice(1));
       // a new screen slides in softly (not on a re-render of the same screen)
       // (Web Animations: no forced layout to restart a CSS animation; skipped for reduced motion)
-      if (!keepScroll && !CALM.matches) main.animate?.([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (!keepScroll && !CALM.matches) main.animate?.([{ opacity: 0 }, {}], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });
       if (keepScroll) scrollTo(0, y); else scrollTo(0, 0);
       renderHeader();
       return;
@@ -77,10 +77,11 @@ function markLite() {
 /** The tab bar's glass bubble can be dragged: it follows the finger, never past either end of the bar, ticks as it
  *  passes a tab and springs onto the nearest tab when you let go (which opens that tab). A plain tap still works. */
 function initNavDrag(nav) {
-  const lens = nav.querySelector('.nav-lens'), PAD = 6, GROW = 1.12;
+  const lens = nav.querySelector('.nav-lens');
   const links = [...nav.querySelectorAll('a')];
   let d = null, suppress = false;
-  const geo = () => { const r = nav.getBoundingClientRect(), inner = r.width - PAD * 2, w = inner / NAV.length; return { r, inner, w }; };
+  // the bar is full width; its side padding (css/app.css --navpad) centres the tabs on a wide screen
+  const geo = () => { const r = nav.getBoundingClientRect(), pad = parseFloat(getComputedStyle(nav).paddingLeft) || 0, inner = r.width - pad * 2, w = inner / NAV.length; return { r, pad, inner, w }; };
   const end = commit => {
     if (!d) return;
     const { moved, over, from, raf } = d; d = null; if (raf) cancelAnimationFrame(raf);
@@ -102,11 +103,10 @@ function initNavDrag(nav) {
       d.moved = true; nav.classList.add('dragging');
       try { nav.setPointerCapture(e.pointerId); } catch { }
     }
-    // the bubble's centre follows the finger; it is clamped so that even at its grown size it stays inside the bar.
+    // the accent line follows the finger, clamped inside the bar.
     // Geometry was measured once at pointerdown; moves are applied once per frame (transform only).
-    const edge = (GROW - 1) * d.w / 2, max = d.inner - d.w - edge;
-    d.x = Math.min(max, Math.max(edge, e.clientX - d.r.left - PAD - d.w / 2));
-    if (!d.raf) d.raf = requestAnimationFrame(() => { if (!d) return; d.raf = 0; lens.style.transform = `translateX(${d.x}px) scale(${GROW})`; });
+    d.x = Math.min(d.inner - d.w, Math.max(0, e.clientX - d.r.left - d.pad - d.w / 2));
+    if (!d.raf) d.raf = requestAnimationFrame(() => { if (!d) return; d.raf = 0; lens.style.transform = `translateX(${d.x}px)`; });
     const over = Math.min(NAV.length - 1, Math.max(0, Math.round(d.x / d.w)));
     if (over !== d.over) {
       d.over = over; buzz('light');
