@@ -50,7 +50,7 @@ export function toast(msg, ic = 'sparkle', ms = 2400) {
 export function modal(html, { cls = '', onClose } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'modal-wrap';
-  wrap.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true"><button class="x" aria-label="${esc(t('Close'))}">✕</button>${html}</div>`;
+  wrap.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true"><button class="x" aria-label="${esc(t('Close'))}">${icon('x')}</button>${html}</div>`;
   document.body.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add('in'));
   const close = () => { wrap.classList.remove('in'); setTimeout(() => wrap.remove(), 250); onClose?.(); };
@@ -70,9 +70,9 @@ export function wordPopover(word, anchor) {
   pop.innerHTML = e ? `
     <div class="pop-h"><button class="spk" data-say="${esc(word)}">${icon('speaker')}</button><div><div class="pop-fi">${esc(word)}${e.fi.toLowerCase() !== word.toLowerCase() ? ` <span class="lemma">← ${esc(e.fi)}</span>` : ''}</div>
     <div class="pop-en">${esc(e.en)}</div>${e.note ? `<div class="pop-note">${esc(e.note)}</div>` : ''}</div></div>${forms}
-    <div class="pop-a">${id ? listButtons(id) : `<button class="btn sm" data-addc="${esc(e.fi)}" data-en="${esc(e.en)}">＋ ${t('Add to my words')}</button>`}</div>`
+    <div class="pop-a">${id ? listButtons(id) : `<button class="btn sm" data-addc="${esc(e.fi)}" data-en="${esc(e.en)}">+ ${t('Add to my words')}</button>`}</div>`
     : `<div class="pop-h"><button class="spk" data-say="${esc(word)}">${icon('speaker')}</button><div><div class="pop-fi">${esc(word)}</div><div class="pop-en muted">${t("Not in SuomiT's dictionary yet")}</div></div></div>
-    <div class="pop-a"><button class="btn sm" data-addc="${esc(word)}">＋ ${t('Add with my own translation')}</button>
+    <div class="pop-a"><button class="btn sm" data-addc="${esc(word)}">+ ${t('Add with my own translation')}</button>
     <a class="btn sm ghost" target="_blank" rel="noopener" href="https://en.wiktionary.org/wiki/${encodeURIComponent(word.toLowerCase())}#Finnish">Wiktionary ↗</a></div>`;
   document.body.appendChild(pop);
   const r = anchor.getBoundingClientRect(), pw = Math.min(320, innerWidth - 24);
@@ -85,7 +85,7 @@ export function wordPopover(word, anchor) {
 }
 function listButtons(id) {
   const lists = store.state().lists;
-  return lists.map(l => `<button class="chip ${store.inList(l.id, id) ? 'on' : ''}" data-tog="${l.id}" data-id="${esc(id)}">${store.inList(l.id, id) ? '✓' : '＋'} ${esc(listLabel(l))}</button>`).join('');
+  return lists.map(l => `<button class="chip ${store.inList(l.id, id) ? 'on' : ''}" data-tog="${l.id}" data-id="${esc(id)}">${store.inList(l.id, id) ? '✓' : '+'} ${esc(listLabel(l))}</button>`).join('');
 }
 function wirePop(p) {
   p.addEventListener('click', ev => {
@@ -93,7 +93,7 @@ function wirePop(p) {
     if (b.dataset.say) speak(b.dataset.say);
     if (b.dataset.tog) {
       const added = store.toggleList(b.dataset.tog, b.dataset.id);
-      b.classList.toggle('on', added); b.textContent = (added ? '✓ ' : '＋ ') + store.state().lists.find(l => l.id === b.dataset.tog).name;
+      b.classList.toggle('on', added); b.textContent = (added ? '✓ ' : '+ ') + listLabel(store.state().lists.find(l => l.id === b.dataset.tog));
       sfx('tap'); if (added) toast(t('Added to your list'), 'pin', 1400);
     }
     if (b.dataset.addc != null) { closePop(); addCustomDialog(b.dataset.addc, b.dataset.en || ''); }
@@ -125,7 +125,7 @@ export function initWordTaps() {
   }, true);
   window.addEventListener('scroll', closePop, { passive: true });
   // select any text → floating "add" button
-  const fab = document.createElement('button'); fab.className = 'sel-fab'; fab.textContent = '＋ ' + t('Add to my words'); fab.hidden = true;
+  const fab = document.createElement('button'); fab.className = 'sel-fab'; fab.textContent = '+ ' + t('Add to my words'); fab.hidden = true;
   document.body.appendChild(fab);
   let selText = '';
   document.addEventListener('selectionchange', () => {

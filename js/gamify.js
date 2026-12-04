@@ -49,6 +49,7 @@ export function applyTheme(id = store.state().profile.theme) {
   document.documentElement.dataset.light = t.light ? '1' : '';
   document.documentElement.dataset.aurora = t.aurora ? '1' : '';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.bg);
+  try { localStorage.setItem('suomit.splash', t.bg + ',' + t.ink); } catch { } // the splash (index.html) opens in this theme's colours
 }
 
 // ------------------------------------------------------------ shop

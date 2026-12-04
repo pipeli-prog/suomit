@@ -2,7 +2,7 @@
   <rect width="512" height="512" rx="0" fill="#0f1c33"/>
   <ellipse cx="256" cy="40" rx="300" ry="190" fill="#3ddc97" opacity="0.22"/>
   <ellipse cx="300" cy="10" rx="200" ry="120" fill="#5ab0ff" opacity="0.18"/>
-  <g transform="translate(46 60) scale(3.5)">
+  <g transform="translate(88 98) scale(2.8)">
     <ellipse cx="26" cy="100" rx="13" ry="7" transform="rotate(-25 26 100)" fill="#6e7a88"/>
     <ellipse cx="94" cy="100" rx="13" ry="7" transform="rotate(25 94 100)" fill="#6e7a88"/>
     <path d="M18 74 Q18 34 60 34 Q102 34 102 74 Q102 112 60 112 Q18 112 18 74Z" fill="#8e9aa8"/>

@@ -14,10 +14,10 @@ const clean = s => s.replace(/[.!?]+$/, '');
 
 function tilesQ(tw) {
   const toks = clean(tw.fi).replace(/,/g, '').split(/\s+/);
-  return { kind: 'tiles', prompt: `<div class="big">${esc(t(tw.en))}</div>`, sub: t('Build the tongue twister'), answer: toks.join(' '), tiles: shuffle(toks), say: tw.fi };
+  return { kind: 'tiles', prompt: `<div class="big">${esc(t(tw.en))}</div>`, sub: t('Build the tongue twister'), answer: toks.join(' '), tiles: shuffle(toks), say: tw.fi, full: tw.fi, tr: t(tw.en) };
 }
 function listenQ(tw) {
-  return { kind: 'type', listen: true, prompt: `<div class="big">${icon('headphones', 'xl')}</div>`, sub: t('Listen and write the tongue twister (tap the speaker again any time)'), answer: clean(tw.fi), say: tw.fi, reveal: t(tw.en) };
+  return { kind: 'type', listen: true, prompt: `<div class="big">${icon('headphones', 'xl')}</div>`, sub: t('Listen and write the tongue twister (tap the speaker again any time)'), answer: clean(tw.fi), say: tw.fi, full: tw.fi, tr: t(tw.en) };
 }
 
 export function renderTwisters(el) {

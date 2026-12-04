@@ -42,13 +42,13 @@ export function wordDetail(id) {
     ${vt}
     ${c ? `<p class="muted small">${[t('Memory: {pct}%', { pct: Math.round(retrievability(c) * 100) }), t('stability {n} days', { n: c.s.toFixed(1) }),
       due <= 0 ? t('due now') : (due > 1 ? t('next review in {n} days', { n: due }) : t('next review in {n} day', { n: due })), c.lapses === 1 ? t('{n} lapse', { n: 1 }) : t('{n} lapses', { n: c.lapses })].join(' · ')}</p>` : `<p class="muted small">${t('Not learned yet.')}</p>`}
-    <h4>${t('Save to list')}</h4><div class="chips">${S.lists.map(l => `<button class="chip ${store.inList(l.id, id) ? 'on' : ''}" data-l="${l.id}">${store.inList(l.id, id) ? '✓' : '＋'} ${esc(listName(l))}</button>`).join('')}</div>
+    <h4>${t('Save to list')}</h4><div class="chips">${S.lists.map(l => `<button class="chip ${store.inList(l.id, id) ? 'on' : ''}" data-l="${l.id}">${store.inList(l.id, id) ? '✓' : '+'} ${esc(listName(l))}</button>`).join('')}</div>
     <div class="row-btns"><button class="btn sm ghost" data-slow>${icon('slow')} ${t('Slow')}</button><a class="btn sm ghost" target="_blank" rel="noopener" href="https://en.wiktionary.org/wiki/${encodeURIComponent(w.fi.toLowerCase().replace(/[.!?]/g, ''))}#Finnish">Wiktionary ↗</a>
     ${w.pos === 'custom' ? `<button class="btn sm danger" data-del>${t('Delete word')}</button>` : ''}</div></div>`);
   speak(w.fi);
   m.el.querySelector('[data-say]').onclick = () => speak(w.fi);
   m.el.querySelector('[data-slow]').onclick = () => speak(w.fi, { rate: .55 });
-  m.el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const on = store.toggleList(b.dataset.l, id); b.classList.toggle('on', on); b.textContent = (on ? '✓ ' : '＋ ') + listName(S.lists.find(l => l.id === b.dataset.l)); sfx('tap'); });
+  m.el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const on = store.toggleList(b.dataset.l, id); b.classList.toggle('on', on); b.textContent = (on ? '✓ ' : '+ ') + listName(S.lists.find(l => l.id === b.dataset.l)); sfx('tap'); });
   m.el.querySelector('[data-del]')?.addEventListener('click', () => { delete S.custom[id]; S.lists.forEach(l => l.items = l.items.filter(x => x !== id)); delete S.cards[id]; store.save(); m.close(); rerender(); });
 }
 
@@ -61,15 +61,22 @@ export function renderWords(el, sub = 'all', arg) {
   if (sub === 'all') {
     body.innerHTML = `<input class="search" placeholder="${t('Search Finnish or English…')}" type="search" autocapitalize="off" autocomplete="off">
       <div class="chips topic-chips"><button class="chip on" data-t="">${t('All')}</button>${TOPICS.filter(tp => tp.words.length).map(tp => `<button class="chip" data-t="${tp.id}">${icon(tp.icon)} ${esc(t(tp.title))}</button>`).join('')}</div>
-      <div class="wlist"></div><button class="fab" title="${t('Add your own word')}">＋</button>`;
-    let topic = '', q = '';
+      <div class="wlist"></div><button class="fab" title="${t('Add your own word')}">${icon('plus')}</button>`;
+    let topic = '', q = '', drawGen = 0;
     const list = body.querySelector('.wlist');
     const draw = () => {
       const norm = s => s.toLowerCase();
       const custom = Object.entries(S.custom).map(([id, c]) => ({ id, ...c, pos: 'custom', topics: [] }));
       const words = [...custom, ...VOCAB].filter(w => (!topic || w.topics.includes(topic)) && (!q || norm(w.fi).includes(q) || norm(meaning(w)).includes(q)));
-      list.innerHTML = words.slice(0, 400).map(wordRow).join('') || `<p class="muted center">${t('No matches. Tap ＋ to add your own word.')}</p>`;
-      wireWordRows(list);
+      // 60 rows now, the rest in small slices after the first paint (400 rows at once was one long task)
+      const gen = ++drawGen, all = words.slice(0, 400); let n = 0;
+      const more = () => {
+        if (gen !== drawGen || !list.isConnected) return;
+        list.insertAdjacentHTML('beforeend', all.slice(n, n += 60).map(wordRow).join('')); wireWordRows(list);
+        if (n < all.length) setTimeout(more, 16);
+      };
+      list.innerHTML = all.length ? '' : `<p class="muted center">${t('No matches. Tap ＋ to add your own word.')}</p>`;
+      more();
     };
     body.querySelector('.search').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
     body.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { topic = b.dataset.t; body.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
@@ -81,7 +88,7 @@ export function renderWords(el, sub = 'all', arg) {
         <div class="row-h"><h3>${icon('pin')} ${esc(listName(l))} <span class="muted small">${l.items.length}</span></h3>
         <div><button class="btn sm" data-train="${l.id}" ${l.items.length ? '' : 'disabled'}>${t('Train')}</button> <button class="btn sm ghost" data-edit="${l.id}">⋯</button></div></div>
         <div class="wlist">${l.items.map(itemWord).filter(Boolean).map(wordRow).join('') || `<p class="muted small">${t('Empty. Tap any Finnish word in SuomiT, or select text, to add it here.')}</p>`}</div></section>`).join('') +
-      `<div class="row-btns"><button class="btn" id="nl">＋ ${t('New list')}</button><button class="btn ghost" id="nw">＋ ${t('Add a word')}</button></div>`;
+      `<div class="row-btns"><button class="btn" id="nl">+ ${t('New list')}</button><button class="btn ghost" id="nw">+ ${t('Add a word')}</button></div>`;
     wireWordRows(body);
     body.querySelector('#nl').onclick = () => { const n = prompt(t('Name of the new list?')); if (n?.trim()) { store.newList(n.trim()); rerender(); } };
     body.querySelector('#nw').onclick = () => addCustomDialog();
@@ -165,7 +172,7 @@ export function startMatch(words) {
   const root = document.getElementById('session'); root.hidden = false; document.body.classList.add('in-session');
   const tiles = shuffle([...pool.map(w => ({ id: w.id, t: w.fi, fi: 1 })), ...pool.map(w => ({ id: w.id, t: mean(w), fi: 0 }))]);
   const t0 = Date.now(); let sel = null, left = pool.length, penalty = 0, timer;
-  root.innerHTML = `<div class="s-top"><button class="s-x" aria-label="${t('Quit')}">✕</button><div class="s-bar"><div class="s-fill" style="width:0"></div></div><div class="s-timer">${icon('clock')} <b>0</b></div></div>
+  root.innerHTML = `<div class="s-top"><button class="s-x" aria-label="${t('Quit')}">${icon('x')}</button><div class="s-bar"><div class="s-fill" style="width:0"></div></div><div class="s-timer">${icon('clock')} <b>0</b></div></div>
     <div class="s-body"><h3 class="center">${t('Match the pairs')}</h3><div class="match">${tiles.map((x, k) => `<button class="mt ${x.fi ? 'fi' : ''}" data-k="${k}">${esc(x.t)}</button>`).join('')}</div></div>`;
   const close = () => { clearInterval(timer); root.hidden = true; root.innerHTML = ''; document.body.classList.remove('in-session'); rerender(); };
   root.querySelector('.s-x').onclick = close;

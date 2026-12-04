@@ -4,9 +4,10 @@ import { setLang, t } from './i18n.js';
 import { initViewport } from './viewport.js';
 import { icon } from './icons.js';
 import { applyTheme, claimQuests } from './gamify.js';
-import { initWordTaps, closePop, toast } from './ui.js';
+import { initWordTaps, closePop, toast, fmtNum } from './ui.js';
 import { sfx, buzz } from './audio.js';
 import { maybeShowTutorial } from './tutorial.js';
+import { lookup } from './lexicon.js';
 import { renderHome } from './views/home.js';
 import { renderPath, renderLesson } from './views/path.js';
 import { renderWords } from './views/words.js';
@@ -29,6 +30,7 @@ const routes = [
   [/^\/settings$/, renderSettings, 'me'],
   [/^\/about$/, renderAbout, 'me'],
 ];
+const CALM = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 const NAV = [['home', '#/home', 'Koti', icon('home')], ['path', '#/path', 'Polku', icon('map')], ['words', '#/words', 'Sanat', icon('book')], ['read', '#/read', 'Lue', icon('read')], ['me', '#/me', 'Minä', icon('seal')]];
 
 export function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -48,7 +50,8 @@ function route(keepScroll) {
       main.innerHTML = '';
       fn(main, ...m.slice(1));
       // a new screen slides in softly (not on a re-render of the same screen)
-      if (!keepScroll) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
+      // (Web Animations: no forced layout to restart a CSS animation; skipped for reduced motion)
+      if (!keepScroll && !CALM.matches) main.animate?.([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
       if (keepScroll) scrollTo(0, y); else scrollTo(0, 0);
       renderHeader();
       return;
@@ -62,7 +65,7 @@ export function renderHeader() {
     <a href="#/home" class="logo">Suomi<span>T</span></a>
     <div class="hstats">
       <a href="#/me" class="hs streak ${todayMet ? 'lit' : ''}" title="${t('Streak')}">${icon('flame')}<b>${st}</b></a>
-      <a href="#/shop" class="hs coins" title="Markkaa">${icon('coin')}<b>${store.coins()}</b></a>
+      <a href="#/shop" class="hs coins" title="Markkaa">${icon('coin')}<b>${fmtNum(store.coins())}</b></a>
       <a href="#/me" class="hs lvl" title="${t('Level')}">${icon('star')}<b>${store.level()}</b></a>
     </div>`;
 }
@@ -75,13 +78,14 @@ function markLite() {
  *  passes a tab and springs onto the nearest tab when you let go (which opens that tab). A plain tap still works. */
 function initNavDrag(nav) {
   const lens = nav.querySelector('.nav-lens'), PAD = 6, GROW = 1.12;
+  const links = [...nav.querySelectorAll('a')];
   let d = null, suppress = false;
   const geo = () => { const r = nav.getBoundingClientRect(), inner = r.width - PAD * 2, w = inner / NAV.length; return { r, inner, w }; };
   const end = commit => {
     if (!d) return;
-    const { moved, over, from } = d; d = null;
+    const { moved, over, from, raf } = d; d = null; if (raf) cancelAnimationFrame(raf);
     nav.classList.remove('dragging'); lens.style.transform = '';
-    nav.querySelectorAll('a').forEach(a => a.classList.remove('hover'));
+    links.forEach(a => a.classList.remove('hover'));
     if (!moved) return;
     suppress = true; setTimeout(() => { suppress = false; }, 400); // the click that follows a drag is not a tap
     if (commit && over !== from) { nav.style.setProperty('--i', over); sfx('tap'); location.hash = NAV[over][1].slice(1); }
@@ -98,18 +102,21 @@ function initNavDrag(nav) {
       d.moved = true; nav.classList.add('dragging');
       try { nav.setPointerCapture(e.pointerId); } catch { }
     }
-    // the bubble's centre follows the finger; it is clamped so that even at its grown size it stays inside the bar
+    // the bubble's centre follows the finger; it is clamped so that even at its grown size it stays inside the bar.
+    // Geometry was measured once at pointerdown; moves are applied once per frame (transform only).
     const edge = (GROW - 1) * d.w / 2, max = d.inner - d.w - edge;
-    const x = Math.min(max, Math.max(edge, e.clientX - d.r.left - PAD - d.w / 2));
-    lens.style.transform = `translateX(${x}px) scale(${GROW})`;
-    const over = Math.min(NAV.length - 1, Math.max(0, Math.round(x / d.w)));
+    d.x = Math.min(max, Math.max(edge, e.clientX - d.r.left - PAD - d.w / 2));
+    if (!d.raf) d.raf = requestAnimationFrame(() => { if (!d) return; d.raf = 0; lens.style.transform = `translateX(${d.x}px) scale(${GROW})`; });
+    const over = Math.min(NAV.length - 1, Math.max(0, Math.round(d.x / d.w)));
     if (over !== d.over) {
       d.over = over; buzz('light');
-      nav.querySelectorAll('a').forEach((a, i) => a.classList.toggle('hover', i === over));
+      links.forEach((a, i) => a.classList.toggle('hover', i === over));
     }
   });
   nav.addEventListener('pointerup', e => { if (d && e.pointerId === d.id) end(true); });
   nav.addEventListener('pointercancel', () => end(false));
+  // with a mouse, dragging a link would start the browser's own link drag (and dropping it reloads the page)
+  nav.addEventListener('dragstart', e => e.preventDefault());
   nav.addEventListener('click', e => { if (suppress) { e.preventDefault(); e.stopPropagation(); suppress = false; } }, true);
 }
 /** The stylesheets load without blocking the splash (index.html); wait for them before drawing anything styled. */
@@ -132,7 +139,7 @@ async function boot() {
   try { await setLang(store.state().profile.lang); } catch (e) { console.error('language pack', e); await setLang('en'); }
   await css;
   applyTheme();
-  document.getElementById('nav').innerHTML = '<span class="nav-lens" aria-hidden="true"></span>' + NAV.map(([tab, h, n, i]) => `<a href="${h}" data-tab="${tab}"><span>${i}</span><small>${n}</small></a>`).join('');
+  document.getElementById('nav').innerHTML = '<span class="nav-lens" aria-hidden="true"></span>' + NAV.map(([tab, h, n, i]) => `<a href="${h}" data-tab="${tab}" draggable="false"><span>${i}</span><small>${n}</small></a>`).join('');
   initNavDrag(document.getElementById('nav'));
   initWordTaps();
   // every button and link answers a tap with a soft click (+ a light haptic tick). Answer buttons are left out:
@@ -147,22 +154,50 @@ async function boot() {
   if (used) setTimeout(() => toast(used > 1 ? t('A Sisu shield saved your streak ({n} days)', { n: used }) : t('A Sisu shield saved your streak ({n} day)', { n: used }), 'shield', 4000), 600);
   claimQuests();
   window.addEventListener('hashchange', () => route());
-  store.subscribe(() => renderHeader());
+  // the header is redrawn at most once per frame (one answer can save the state several times)
+  let hdrQ = false;
+  store.subscribe(() => { if (hdrQ) return; hdrQ = true; requestAnimationFrame(() => { hdrQ = false; renderHeader(); }); });
   route();
   hideSplash();
   maybeShowTutorial();
+  // build the tap-to-translate index and the sentence bank while idle, so the first lesson or Start tap does not wait
+  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
+  idle(() => { try { lookup('talo'); } catch { } idle(() => import('./sentences.js').then(m => m.bank()).catch(() => { })); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    // the app is served from the offline cache; when a new version has been downloaded, switch to it, but never in
-    // the middle of a practice session (then it happens the next time the app opens)
+    // the app is served from the offline cache. When a new version has been downloaded, switch to it at once if you
+    // have not touched the app yet; otherwise wait until the app goes to the background, so it never reloads in your
+    // hands (mid-session, mid-story, mid-download). It then opens on the new version next time.
     const hadController = !!navigator.serviceWorker.controller;
-    let reloaded = false;
+    let reloaded = false, touched = false, waiting = false;
+    for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { capture: true, once: true });
+    // never in the middle of something: a session, a pop-up or the tutorial, a quiz you are filling in, a download
+    const safe = () => document.getElementById('session').hidden && !offlineBusy() && !document.querySelector('.modal-wrap, .tut')
+      && !/^#\/(set|read)\//.test(location.hash);
+    const apply = () => { if (reloaded) return; reloaded = true; store.flush(); location.reload(); };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || reloaded || !document.getElementById('session').hidden) return;
-      reloaded = true; store.flush(); location.reload();
+      if (!hadController || reloaded) return;
+      if (!touched && safe()) return apply();
+      if (waiting) return; waiting = true;
+      document.addEventListener('visibilitychange', () => { if (document.hidden && safe()) apply(); });
     });
-    navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => { });
+    // updateViaCache 'none': the service worker's own files are always checked against the server
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      reg.update?.();
+      // a home-screen app is often resumed instead of restarted: look for a new version then too (at most hourly)
+      let last = Date.now();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 36e5) { last = Date.now(); reg.update?.().catch(() => { }); } });
+    }).catch(() => { });
     // voice clips saved by older versions in Cache Storage made every cold start slow on iPhone: remove them
-    setTimeout(() => import('./offline.js').then(m => m.migrateAudioCache()).catch(() => { }), 2500);
+    setTimeout(() => import('./offline.js').then(m => { m.migrateAudioCache(); offlineMod = m; }).catch(() => { }), 2500);
   }
 }
-if (typeof document.getElementById === 'function') boot(); // not when imported by the Node tools
+let offlineMod = null;
+/** true while "Download everything" runs (then the app does not reload into a new version) */
+const offlineBusy = () => !!offlineMod?.downloading();
+/** Something went wrong while starting: say so on the splash with a way out, instead of a splash that stays forever. */
+function bootFailed(e) {
+  console.error('boot', e);
+  const sp = document.getElementById('splash');
+  if (sp && !sp.querySelector('.retry')) sp.insertAdjacentHTML('beforeend', '<a class="retry" href="" style="color:#64d2ff;font:600 1rem system-ui;padding:12px">Tap to try again</a>');
+}
+if (typeof document.getElementById === 'function') boot().catch(bootFailed); // not when imported by the Node tools

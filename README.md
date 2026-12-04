@@ -46,12 +46,16 @@
 
 ## Run locally
 
-There's no build step. Serve the repo root over HTTP:
+There's no build step and nothing to install. With [Node](https://nodejs.org) 18 or newer:
 
 ```sh
-python3 -m http.server 8000
-# open http://localhost:8000
+npm start        # serves the app on http://localhost:8000/  (another port: npm start -- 8080)
+npm test         # the content and engine checks
 ```
+
+`npm start` runs `tools/serve.mjs`, a tiny static server without dependencies. (`python3 -m http.server` is not
+recommended: its small connection queue drops some of the many module files the app loads at once, and the app
+then stays on the splash.)
 
 ## Project structure
 
@@ -90,7 +94,7 @@ Spaced repetition: [FSRS](https://github.com/open-spaced-repetition) by the open
 
 ## Audio
 
-Finnish speech comes from pre-generated clips in `audio/`, made with Microsoft Edge neural TTS (voice `fi-FI-NooraNeural`) through the [edge-tts](https://github.com/rany2/edge-tts) package, for personal study use. Each clip is named by the first 12 hex characters of the SHA-1 of its text (`audio/<first 2>/<hash>.mp3`), and `data/audio-index.js` lists the clips that exist. `js/audio.js` plays a clip when there is one; any string without a clip (for example your own custom words) falls back to the device's Finnish voice. The service worker caches clips as they are played (cache `suomit-audio`, kept across releases).
+Finnish speech comes from pre-generated clips in `audio/`, made with Microsoft Edge neural TTS (voice `fi-FI-NooraNeural`) through the [edge-tts](https://github.com/rany2/edge-tts) package, for personal study use. Each clip is named by the first 12 hex characters of the SHA-1 of its text (`audio/<first 2>/<hash>.mp3`), and `data/audio-index.js` lists the clips that exist. `js/audio.js` plays a clip when there is one; any string without a clip (for example your own custom words) falls back to the device's Finnish voice. The service worker keeps clips in IndexedDB as they are played (`js/clipdb.js`, kept across releases). They are not in the Cache API on purpose: thousands of entries there made Safari's cold start take seconds.
 
 To regenerate after changing content (needs Node, Python 3 and, for trimming trailing silence, ffmpeg):
 
@@ -103,4 +107,4 @@ node tools/harvest.mjs && ~/.venvs/edge-tts/bin/python tools/gen_audio.py
 
 ## Offline
 
-After the first visit everything works offline: lessons, drills, stories, the 352 practice sets, the shop and your progress. Voice clips are cached as you hear them; **Minä → Settings → Offline → Download all audio** saves all 11,820 clips (~120 MB) so every pronunciation works without internet. Embedded videos and outside links still need a connection.
+After the first visit everything works offline: lessons, drills, stories, the 352 practice sets, the shop and your progress. Voice clips are cached as you hear them; **Minä → Settings → Offline → Download everything** saves all 11,820 clips (~140 MB) so every pronunciation works without internet. Embedded videos and outside links still need a connection.

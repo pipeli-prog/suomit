@@ -69,9 +69,12 @@ const SYN = [['big', 'large'], ['small', 'little'], ['hi', 'hello', 'hey'], ['by
   ['jacket', 'coat'], ['exactly', 'precisely'], ["you're welcome", 'no problem'], ['what', 'which']];
 const SYN_OF = new Map(); SYN.forEach((g, i) => g.forEach(w => SYN_OF.set(w, [...(SYN_OF.get(w) || []), i])));
 /** Loose senses (parentheses removed) expanded with synonym-group ids, for "could this also be right?" checks. */
+const LOOSE = new Map(); // memoised: clash() asks for every word in the vocabulary on every vocabulary question
 function looseSet(en) {
-  const out = new Set();
-  for (const s of splitSenses(String(en).replace(/\([^)]*\)/g, ' '))) { out.add(s); for (const g of SYN_OF.get(s) || []) out.add('#' + g); }
+  const k = String(en); let out = LOOSE.get(k); if (out) return out;
+  out = new Set();
+  for (const s of splitSenses(k.replace(/\([^)]*\)/g, ' '))) { out.add(s); for (const g of SYN_OF.get(s) || []) out.add('#' + g); }
+  LOOSE.set(k, out);
   return out;
 }
 const normFi = s => F.norm(s).replace(/[-']/g, '');

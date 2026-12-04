@@ -8,7 +8,7 @@ import { ANIMALS, ACCESSORIES, animalOf } from '../mascots.js';
 import { SKILL_NAMES, SKILL_ICON } from '../exercises.js';
 import { rerender, go } from '../app.js';
 import { renderCalendar } from '../calendar.js';
-import { offlineSupported, totalClips, cachedClips, downloadAllAudio, clearAudio, appReady } from '../offline.js';
+import { offlineSupported, totalClips, cachedClips, downloadAllAudio, clearAudio, appReady, downloading } from '../offline.js';
 
 export function renderMe(el) {
   const S = store.state(), xp = store.totalXp(), lv = store.level(xp), lo = store.levelXp(lv), hi = store.levelXp(lv + 1);
@@ -176,14 +176,19 @@ export function renderSettings(el) {
     };
     const show = async () => { await showApp(); const n = await cachedClips(), tot = totalClips(), v = { n: n.toLocaleString(), total: tot.toLocaleString() }; stat.textContent = n >= tot ? t('Voice clips: {n} / {total} · all saved', v) : t('Voice clips: {n} / {total} saved', v); dl.disabled = n >= tot && appLine.classList.contains('ok'); if (dl.disabled) dl.innerHTML = `${icon('check')} ${t('Everything is available offline')}`; };
     await show();
-    dl.onclick = async () => {
+    const run = async () => {
       dl.disabled = true; bar.hidden = false;
-      try { navigator.storage?.persist?.(); } catch { }
+      // ask the browser to never clear what is saved (it may say no; then it is usually still kept)
+      try { await navigator.storage?.persist?.(); } catch { }
       await appReady(true);
-      const r = await downloadAllAudio((d, tot) => { fill.style.width = (d / tot * 100) + '%'; stat.textContent = t('Downloading audio… {n} / {total}', { n: d.toLocaleString(), total: tot.toLocaleString() }); });
-      toast(r.failed ? t('Done, {n} clips failed (try again)', { n: r.failed }) : t('All audio is available offline'), r.failed ? 'alert' : 'check', 3000);
-      bar.hidden = true; show();
+      let r = { failed: 1 }; const owner = !downloading(); // only the screen that started it reports the result
+      try { r = await downloadAllAudio((d, tot) => { if (!fill.isConnected) return; fill.style.width = (d / tot * 100) + '%'; stat.textContent = t('Downloading audio… {n} / {total}', { n: d.toLocaleString(), total: tot.toLocaleString() }); }); } catch { }
+      if (owner) toast(r.failed ? t('Done, {n} clips failed (try again)', { n: r.failed }) : t('All audio is available offline'), r.failed ? 'alert' : 'check', 3000);
+      if (!box.isConnected) return;
+      bar.hidden = true; dl.disabled = false; show();
     };
+    dl.onclick = run;
+    if (downloading()) run(); // a download started earlier is still going: show its progress here
     box.querySelector('#off-rm').onclick = async () => { if (!confirm(t('Remove all downloaded audio? Clips will download again as you use the app.'))) return; await clearAudio(); show(); };
   })();
   el.querySelector('#exp').onclick = async () => {
